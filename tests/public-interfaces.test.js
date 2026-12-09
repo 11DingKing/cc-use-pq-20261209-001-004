@@ -145,7 +145,7 @@ test('当前会话恢复待确认请求，关账后删除暂存且容忍浏览�
     setItem:(key,value)=>saved.set(key,value),
     removeItem:key=>saved.delete(key),
   };
-  const draft={station:'cgo',at:75,lines:[{barcode:'C10002',action:'hold',reason:'damage'}]};
+  const draft={station:'cgo',at:75,lines:[{barcode:'C10002',action:'hold',reason:'damage',replacement:''}]};
   const pending={requestId:'kept',draft,proof:'a'.repeat(64)};
   savePending(storage,draft,pending);
   assert.deepEqual(readPending(storage),{...draft,pending});

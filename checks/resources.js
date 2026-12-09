@@ -15,7 +15,8 @@ export function setupTrace() {
 export function collectTrace() {
   return {
     html:performance.getEntriesByType('navigation')[0].transferSize,
-    marks:Object.fromEntries(performance.getEntriesByType('mark').map(mark=>[mark.name,mark.startTime])),
+    marks:Object.fromEntries(performance.getEntriesByType('mark').map(mark=>[mark.name,mark.startTime])
+      .filter(([name],index,all)=>all.findIndex(item=>item[0]===name)===index)),
     resources:performance.getEntriesByType('resource').map(entry=>({
       path:new URL(entry.name).pathname,at:entry.startTime,end:entry.responseEnd,
       bytes:entry.transferSize,encoded:entry.encodedBodySize,decoded:entry.decodedBodySize,

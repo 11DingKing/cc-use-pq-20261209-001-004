@@ -1,12 +1,19 @@
-import {actionLabel,kindLabel,minuteText,phaseLabel} from '../journey/labels.js';
+import {actionLabel,kindLabel,minuteText,phaseLabel,relabelReasonLabel,scopeLabel} from '../journey/labels.js';
 import {api,button,label,listTable,node,select} from './dom.js';
 
 function stationName(stations,id) {
   return stations.find(item=>item.id===id)?.label ?? id;
 }
 
+function aliasTable(aliases) {
+  if (!aliases.length) return node('p','暂无换标记录，当前标签为原始标签');
+  return listTable(['旧标签','换标新号','原因','旧标接收范围','办理航段','办理时刻'],aliases.map(item=>[
+    item.barcode,item.replacement,relabelReasonLabel[item.reason] ?? item.reason,
+    scopeLabel[item.scope],item.leg,minuteText(item.at)]));
+}
+
 function showCargo(host,record,stations) {
-  const {shipment,position,trail,legs}=record;
+  const {shipment,position,trail,legs,activeLabel,aliases}=record;
   const status=node('p',phaseLabel[position.phase]+' · '+stationName(stations,position.custodian),
     {id:'detail-current','data-phase':position.phase});
   const path=listTable(['航段','发到站','接收窗口'],legs.map(leg=>[
@@ -16,8 +23,11 @@ function showCargo(host,record,stations) {
   const rows=trail.map(item=>[item.number,actionLabel[item.action],
     phaseLabel[item.now],minuteText(item.at),item.reason || '—']);
   host.replaceChildren(node('h3',shipment.title),
-    node('p',shipment.barcode+' · '+kindLabel[shipment.kind]+' · '+shipment.pieces+' 箱 · '+shipment.ref),
-    status,path,node('h3','已确认流转'),rows.length ? listTable(['凭证','动作','阶段','时刻','原因'],rows) :
+    node('p','当前标签 '+activeLabel+' · 原始标签 '+shipment.barcode+' · 货单 '+shipment.id+
+      ' · '+shipment.ref+' · '+kindLabel[shipment.kind]+' · '+shipment.pieces+' 箱',
+      {id:'detail-identity','data-active':activeLabel}),
+    status,node('h3','标签别名历史'),aliasTable(aliases),path,
+    node('h3','已确认流转'),rows.length ? listTable(['凭证','动作','阶段','时刻','原因'],rows) :
       node('p','暂无已确认交接'));
 }
 
@@ -78,9 +88,9 @@ export function openRecords(host,{station,filters}) {
     try {
       const selected=await api('/api/custody/'+number,{signal:controller.signal});
       if (controller.signal.aborted) return;
-      panel.replaceChildren(node('h3',selected.number),listTable(['标签','动作','结束阶段','责任方'],
-        selected.events.map(row=>[row.barcode,actionLabel[row.action],phaseLabel[row.after.phase],
-          stationName(filters.stations,row.after.custodian)])),
+      panel.replaceChildren(node('h3',selected.number),listTable(['扫描标签','货单','换标新号','动作','结束阶段','责任方'],
+        selected.events.map(row=>[row.barcode,row.id,row.replacement||'—',actionLabel[row.action],
+          phaseLabel[row.after.phase],stationName(filters.stations,row.after.custodian)])),
         node('a','下载凭证',{href:'/api/custody/'+number+'.csv',download:''}));
       panel.dataset.receipt=number;
     } catch (error) {

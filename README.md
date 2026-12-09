@@ -6,13 +6,16 @@
 
 在 Node.js 22.23.4 的锁定运行环境中执行 `npm test`、`npm run build`，再用 `npm start` 打开本机地址 `http://127.0.0.1:4173`。可用 `PORT` 和 `CARGO_ARCHIVE` 指定端口与档案文件。演示采用本机单服务进程管理一份档案；恢复时重放已提交的交接组。
 
-`npm run acceptance` 用 Chromium 比较合包和拆包。两种发布都执行普通桌面及窄屏慢网工况，记录资源时序、实际字节、主线程阻塞和布局稳定性，并验证两班组争用、整组确认、下载和重启恢复。明细输出到 `observations/browser.json`。可用 `CARGO_CHROMIUM` 指向已安装的固定 Chromium。
+`npm run acceptance` 用 Chromium 比较合包和拆包。两种发布都执行普通桌面及窄屏慢网工况，记录资源时序、实际字节、主线程阻塞和布局稳定性，并验证两班组争用、整组确认、下载、重启恢复，以及换标两工况（出站旧号到站仍可接收、未出站旧号停用并给出原因）下的身份归并与件数核对。明细输出到 `observations/browser.json`。可用 `CARGO_CHROMIUM` 指向已安装的固定 Chromium。
 
 ## 业务规则
 
 - UTC 业务分钟从合成运营周期第 1 日 00:00 UTC 起算。标签形如 `C10001`。发出站可在航段截收前装机；接收站可以在到站窗口内接收。接收完成后进入下一段或结清。
+- 标签污损可办理换标：扫描旧号并填写新号（`action=relabel`，原因取 `damage` 或 `document`）。货单长期编号不变，旧号进入别名历史。未出站（待装机/中转已收）换标立即停用旧号（范围 `none`）；已出站航段在途中补标时，旧号仍可在该航段接收站的到站窗口内完成一次约定接收（范围 `leg`），接收后范围即耗尽。
+- 扫描按身份归并：旧号与新号指同一票，同组同时扫两个号只会得到一个货件并以 `DUPLICATE_DRAFT` 拒绝；扫描器不会因显示号不同把同一票发出两次。停用旧号返回 `LABEL_RETIRED`，超出允许范围的旧号返回 `LABEL_SCOPE`，新号与任何在用或历史标签冲突返回 `LABEL_TAKEN`，响应均附长期编号、当前标签与范围说明。
+- 普通队列只下发当前标签（旧号仍可用于检索），完整别名历史仅在货件详情和正式凭证中核对；重启读档后换标时的号码、归属与接收范围保持不变。
 - 实物破损或单据不明时能暂停尚未发出的货，复核通过后可以解除。暂停以有效交接记录为准，不能在班组草稿里消除。
-- `POST /api/preview` 接收 `station`、`at`、`lines`。每项是 `barcode`、`action`、可选的 `reason`。成功预览返回可用于确认的 `proof`。
+- `POST /api/preview` 接收 `station`、`at`、`lines`。每项是 `barcode`、`action`、可选的 `reason`，换标时另带 `replacement` 新标签。成功预览返回可用于确认的 `proof`。
 - `POST /api/confirm` 接收 `requestId`、`draft`、`proof`。同一个确认编号及内容重试不会重新登记事件。旧稿货态改变时返回 409，并附重新检查信息。
 - `GET /api/queue` 支持 `station`、`kind`、`phase` 和 `term`。`GET /api/cargo/<id>` 查询货件的航段与凭证线索。`GET /api/custody/<number>.csv` 下载已确认凭证。
 - `GET /api/balance?station=cgo&first=0&last=1440` 的动作发生量只统计指定时间范围，当前逾期和暂停部分按最新货态判断，两者单位分别为票次和票数。

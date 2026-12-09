@@ -40,7 +40,7 @@ export function stationBalance(spec,state,{station,first,last,limit=80}) {
     tally(current,row.phase,cargo.pieces);
     const deadline=row.phase==='airborne'?leg.lastReceive:leg.closes;
     if (deadline<last) tally(overdue,row.phase,cargo.pieces);
-    if (row.phase==='held') held.push({id:row.id,barcode:cargo.barcode,reason:row.held.reason,
+    if (row.phase==='held') held.push({id:row.id,barcode:row.label,reason:row.held.reason,
       since:row.held.at,pieces:cargo.pieces,leg:leg.id});
   }
   records.sort((a,b)=>b.at-a.at || b.number.localeCompare(a.number,undefined,{numeric:true}));

@@ -5,7 +5,9 @@ export function readPending(storage) {
     const raw=JSON.parse(storage.getItem(key));
     if (!raw || !Array.isArray(raw.lines) || raw.lines.length>16) return null;
     const valid=raw.lines.every(line=>/^C\d{5}$/.test(line.barcode) &&
-      ['load','receive','hold','release'].includes(line.action) && typeof line.reason==='string');
+      ['load','receive','hold','relabel','release'].includes(line.action) && typeof line.reason==='string' &&
+      typeof line.replacement==='string' &&
+      (line.action==='relabel' ? /^C\d{5}$/.test(line.replacement) : line.replacement===''));
     if (!valid || !Number.isInteger(raw.at) || raw.at<0 || raw.at>10080) return null;
     return {station:raw.station,at:raw.at,lines:raw.lines,pending:raw.pending ?? null};
   } catch {

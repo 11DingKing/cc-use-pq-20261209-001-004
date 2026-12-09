@@ -1,0 +1,37 @@
+{
+  "mode": "full",
+  "entry": "overview-73b29e1f.js",
+  "css": "cargo-68417cfa015a159d.css",
+  "initial": [
+    "overview-73b29e1f.js"
+  ],
+  "initialGzip": 7132,
+  "totalGzip": 7132,
+  "assets": {
+    "cargo-68417cfa015a159d.css": {
+      "type": "text/css; charset=utf-8",
+      "bytes": 2721,
+      "gzip": 1160,
+      "br": 957,
+      "sha256": "68417cfa015a159dd8e6e045687b97a1549d4129479af54019f4316af7d4dee7"
+    },
+    "overview-73b29e1f.js": {
+      "type": "text/javascript; charset=utf-8",
+      "bytes": 21652,
+      "gzip": 7132,
+      "br": 6026,
+      "sha256": "23a9462e699438dcf56fcac176621ae02d4c7cbe33e99eabb829dad16a8472ae",
+      "imports": [],
+      "dynamic": [],
+      "modules": [
+        "dom.js",
+        "evidence.js",
+        "labels.js",
+        "overview.js",
+        "pending.js",
+        "scans.js"
+      ]
+    }
+  },
+  "id": "af23bbf5f3a4fbb6c41a71ca3ff80f7c010e95655ce59869e4636e535f52e337"
+}

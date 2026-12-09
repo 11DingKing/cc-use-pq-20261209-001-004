@@ -1,14 +1,19 @@
-import {actionLabel,minuteText,phaseLabel} from '../journey/labels.js';
+import {actionLabel,minuteText,phaseLabel,scopeLabel} from '../journey/labels.js';
 import {api,button,label,listTable,node,select} from './dom.js';
 import {localStore,readPending,savePending} from './pending.js';
 
 function resultRows(report) {
-  const rows=report.events.map(item=>[item.barcode,actionLabel[item.action],
-    phaseLabel[item.before.phase]+' → '+phaseLabel[item.after.phase],item.leg]);
+  const rows=report.events.map(item=>[
+    item.barcode,item.id,item.replacement||'—',actionLabel[item.action],
+    phaseLabel[item.before.phase]+' → '+phaseLabel[item.after.phase],
+    item.scope ? scopeLabel[item.scope] : '本次接受',item.leg]);
   if (report.failures?.length) {
-    for (const item of report.failures) rows.push([item.barcode,'待核对',item.message,'—']);
+    for (const item of report.failures) {
+      rows.push([item.barcode,item.detail?.id ?? '—',item.detail?.replacement ?? '—','待核对',
+        item.message,item.detail?.scope ? scopeLabel[item.detail.scope] : '本次不接受','—']);
+    }
   }
-  return listTable(['标签','动作','业务结果','航段'],rows);
+  return listTable(['扫描号码','货单长期编号','换标新号','动作','业务结果','标签接收','航段'],rows);
 }
 
 function receipt(view) {
@@ -29,14 +34,15 @@ export function openScans(host,context) {
   const stamp=node('span',minuteText(Number(clock.value)),{id:'work-time'});
   const barcode=node('input','',{id:'barcode',maxlength:24,autocomplete:'off',placeholder:'例如 C10001'});
   const action=select('work-action',Object.entries(actionLabel).map(([id,label])=>({id,label})));
-  const reason=select('work-reason',[{id:'damage',label:'包装破损'},{id:'document',label:'单据待查'}]);
+  const reason=select('work-reason',[{id:'damage',label:'包装破损/标签污损'},{id:'document',label:'单据待查'}]);
+  const replacement=node('input','',{id:'replacement',maxlength:24,autocomplete:'off',placeholder:'换标新号，例如 C10042'});
   const add=button('加入草稿',addItem,{id:'scan-add'});
   const preview=button('核对交接',review,{id:'preview',class:'primary'});
   const confirm=button('确认整组交接',submit,{id:'confirm',class:'primary'});
   const feedback=node('p','请扫描货件并核对',{id:'scan-status',role:'status'});
   const selection=node('div','',{id:'scanned'});
   const panel=node('div');
-  const holder=node('div','',{class:'fields'});
+  const holder=node('div');
   const controller=new AbortController();
   let lines=saved?.lines ?? [];
   let ready=saved?.pending ?? null;
@@ -48,12 +54,17 @@ export function openScans(host,context) {
     return {station:station.value,at:clock.valueAsNumber,lines:structuredClone(lines)};
   }
 
+  function relabelMode() {
+    return action.value==='relabel';
+  }
+
   function buttons() {
     if (ended) return;
-    for (const input of [station,clock,barcode,action,add,...selection.querySelectorAll('button')]) {
+    for (const input of [station,clock,barcode,action,add,replacement,...selection.querySelectorAll('button')]) {
       input.disabled=busy;
     }
-    reason.disabled=busy || action.value!=='hold';
+    reason.disabled=busy || !(action.value==='hold' || relabelMode());
+    replacement.disabled=busy || !relabelMode();
     preview.disabled=busy || !lines.length || invalid;
     confirm.disabled=busy || !ready || invalid;
   }
@@ -72,10 +83,10 @@ export function openScans(host,context) {
   function render() {
     selection.replaceChildren();
     if (lines.length) {
-      selection.append(listTable(['标签','动作','操作'],lines.map((item,index)=>{
+      selection.append(listTable(['标签','动作','新号','操作'],lines.map((item,index)=>{
         const cell=node('td');
         cell.append(button('移除',()=>{lines.splice(index,1);edit();},{'aria-label':'移除 '+item.barcode}));
-        return [item.barcode,actionLabel[item.action],cell];
+        return [item.barcode,actionLabel[item.action],item.replacement||'—',cell];
       })));
     }
     buttons();
@@ -87,13 +98,20 @@ export function openScans(host,context) {
       feedback.textContent='请扫描形如 C10001 的标签';
       return;
     }
-    if (lines.length>=16 || lines.some(row=>row.barcode===normalized)) {
-      feedback.textContent=lines.length>=16?'同组最多十六票':'该标签已在草稿中';
+    const isRelabel=relabelMode();
+    const next=isRelabel ? replacement.value.normalize('NFKC').trim().toUpperCase():'';
+    if (isRelabel && !/^C\d{5}$/.test(next)) {
+      feedback.textContent='换标办理须填写有效的新标签号';
       return;
     }
-    const value=action.value==='hold' ? reason.value : action.value==='release' ? 'cleared' : '';
-    lines.push({barcode:normalized,action:action.value,reason:value});
+    if (lines.length>=16 || lines.some(row=>row.barcode===normalized || (isRelabel && row.replacement===next))) {
+      feedback.textContent=lines.length>=16?'同组最多十六票':'该标签或新号已在草稿中';
+      return;
+    }
+    const value=action.value==='hold' || isRelabel ? reason.value : action.value==='release' ? 'cleared' : '';
+    lines.push({barcode:normalized,action:action.value,reason:value,replacement:isRelabel?next:''});
     barcode.value='';
+    replacement.value='';
     edit();
     barcode.focus();
   }
@@ -158,12 +176,14 @@ export function openScans(host,context) {
   }
 
   holder.append(label('负责站点',station),label('UTC 业务分钟',clock),stamp);
-  host.replaceChildren(holder,label('货件扫码',barcode),label('动作',action),label('暂停原因',reason),add,
+  host.replaceChildren(holder,label('货件扫码',barcode),label('动作',action),label('暂停/换标原因',reason),
+    label('换标新号（仅换标办理）',replacement),add,
     selection,preview,confirm,feedback,panel);
   station.addEventListener('change',edit);
   clock.addEventListener('input',edit);
   action.addEventListener('change',buttons);
   barcode.addEventListener('keydown',event=>{if (event.key==='Enter') addItem();});
+  replacement.addEventListener('keydown',event=>{if (event.key==='Enter') addItem();});
   if (ready) feedback.textContent='已恢复核对请求，可按原编号确认或找回结果';
   render();
   return ()=>{ended=true;controller.abort();};

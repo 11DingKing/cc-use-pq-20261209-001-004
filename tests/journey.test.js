@@ -92,6 +92,7 @@ test('一票两段的地面与空中责任交接具有可解释的状态转移',
   rows=follow(611,'lux',rows,scan('C10001','receive'));
   assert.deepEqual(rows.get('lot-001'),{
     id:'lot-001',index:1,custodian:'lux',phase:'arrived',at:611,held:null,revision:2,
+    label:'C10001',retired:[],
   });
   assert.equal(effectiveLeg(spec,rows.get('lot-001')).id,'east-07');
   rows=follow(650,'lux',rows,scan('C10001','load'));

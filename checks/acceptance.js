@@ -29,5 +29,6 @@ export async function verify(directory) {
     row.load+' · '+row.rows+' 票 · 实际首屏 '+row.baselineBytes+' → '+row.splitBytes+' B · 拆包队列 '+
     row.queueMs.toFixed(1)+' ms · 交接确认 '+row.confirmMs.toFixed(1)+' ms · CLS '+row.firstLayoutShift.toFixed(3));
   console.log('重复竞争、双货件正式交接、出站凭证下载及重启恢复通过。证据 '+filename);
+  console.log('换标两工况（旧标到站仍可接收 / 旧标停用给原因）、同票防重与件数归属核对通过。');
   return result;
 }

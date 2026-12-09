@@ -21,7 +21,7 @@ export function summarize(spec,state) {
 function matches(row,kind,phase,station,term) {
   if (phase && row.phase!==phase || kind && row.kind!==kind) return false;
   if (station && row.pending!==station) return false;
-  return !term || [row.id,row.title,row.barcode].some(value=>value.toLowerCase().includes(term));
+  return !term || row.search.some(value=>value.includes(term));
 }
 
 export function queue(spec,state,query={}) {
@@ -36,9 +36,14 @@ export function queue(spec,state,query={}) {
     const item=spec.shipments.get(row.id);
     const leg=effectiveLeg(spec,row);
     const pending=row.phase==='airborne' ? leg.to : row.custodian;
-    const result={id:row.id,barcode:item.barcode,title:item.title,kind:item.kind,
-      pieces:item.pieces,phase:row.phase,leg:leg.id,pending,revision:row.revision};
+    // 普通队列只下发当前标签；旧号仅参与快速检索，完整别名历史留在货件详情。
+    const search=[row.id,item.title,row.label,
+      ...row.retired.map(entry=>entry.barcode)].map(value=>value.toLowerCase());
+    const result={id:row.id,barcode:row.label,title:item.title,kind:item.kind,
+      pieces:item.pieces,phase:row.phase,leg:leg.id,pending,revision:row.revision,
+      relabeled:row.retired.length>0,search};
     if (!matches(result,kind,phase,station,normalized)) continue;
+    delete result.search;
     rows.push(result);
     stats[row.phase]++;
   }
@@ -57,8 +62,10 @@ export function cargoDetail(spec,state,id) {
     const {before,after,...facts}=selected;
     editions.push({number:report.number,...facts,was:before.phase,now:after.phase,revision:after.revision});
   }
-  return {shipment,position:row,trail:editions,globalRevision:state.revision,
-    legs:shipment.legs.map(key=>spec.legs.get(key))};
+  // 长期编号（货单 id/ref）保持不变，标签别名历史只在详情与正式凭证中核对。
+  const aliases=[...row.retired].reverse().map(entry=>({...entry}));
+  return {shipment,position:row,activeLabel:row.label,aliases,trail:editions,
+    globalRevision:state.revision,legs:shipment.legs.map(key=>spec.legs.get(key))};
 }
 
 export function journal(spec,state,station,limit) {

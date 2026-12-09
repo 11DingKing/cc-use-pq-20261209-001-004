@@ -50,17 +50,23 @@ export function proofId(value) {
 }
 
 export const kinds=Object.freeze(['standard','cool','priority']);
-export const actions=Object.freeze(['load','receive','hold','release']);
+export const actions=Object.freeze(['load','receive','hold','relabel','release']);
 export const phases=Object.freeze(['waiting','airborne','arrived','held','finished']);
 export const reasons=Object.freeze(['damage','document','cleared']);
 
 function selection(row) {
-  fields(row,['barcode','action','reason'],'扫描项');
+  fields(row,['barcode','action','reason','replacement'],'扫描项');
   requireCargo(actions.includes(row.action),'INPUT','未知交接动作');
   const reason=row.reason ?? '';
-  requireCargo(row.action==='hold' ? ['damage','document'].includes(reason) :
+  const replacement=row.replacement ?? '';
+  requireCargo(
+    row.action==='hold' || row.action==='relabel' ? ['damage','document'].includes(reason) :
     row.action==='release' ? reason==='cleared' : reason==='','INPUT','动作与交接原因不匹配');
-  return {barcode:scanCode(row.barcode),action:row.action,reason};
+  requireCargo(
+    row.action==='relabel' ? typeof replacement==='string' && replacement.trim()!=='' :
+    replacement==='','INPUT','换标须填写新标签，其余动作不能附带新标签');
+  return {barcode:scanCode(row.barcode),action:row.action,reason,
+    replacement:row.action==='relabel' ? scanCode(replacement):''};
 }
 
 export function draftOf(input) {

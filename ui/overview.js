@@ -30,7 +30,8 @@ function render(data) {
     const open=button('查看流转',event=>panel('detail',event.currentTarget,row.id),
       {'data-detail':row.id,'aria-label':'查看流转 '+row.title});
     const meta=node('div','',{class:'cargo-meta'});
-    meta.append(node('span',row.barcode),node('span',row.leg));
+    meta.append(node('span',row.barcode+(row.relabeled?' 换标':''),row.relabeled?{'data-relabeled':'true'}:{}),
+      node('span',row.leg));
     const text=node('p',kindLabel[row.kind]+' · '+row.pieces+' 箱 · '+stations.get(row.pending));
     item.append(meta,node('h2',row.title),text,node('p',phaseLabel[row.phase],{class:'phase'}),open);
     cards.append(item);
